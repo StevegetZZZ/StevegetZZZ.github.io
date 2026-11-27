@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход через Firebase</title>
+    <style>
+        body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background-color: #f0f0f0; }
+        .container { text-align: center; padding: 2rem; background: white; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); min-width: 300px; }
+        button { padding: 10px 20px; font-size: 1rem; cursor: pointer; margin: 5px; border: none; border-radius: 4px; color: white; }
+        #githubBtn { background-color: #333; }
+        #googleBtn { background-color: #db4437; }
+        #signOutBtn { background-color: #777; }
+        #userInfo { margin-top: 20px; font-size: 1.1rem; }
+        #errorMessage { color: red; margin-top: 15px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Авторизация</h1>
+
+        <div id="authButtons">
+            <button id="githubBtn">Войти через GitHub</button>
+            <button id="googleBtn">Войти через Google</button>
+        </div>
+
+        <div id="userInfo" style="display: none;">
+            <p>Вы вошли как: <strong id="userName"></strong></p>
+            <button id="signOutBtn">Выйти</button>
+        </div>
+
+        <p id="errorMessage"></p>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import {
+            getAuth,
+            signInWithPopup,
+            GithubAuthProvider,
+            GoogleAuthProvider,
+            onAuthStateChanged,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+
+        // ТУТ ЗАМЕНА
+
+        const firebaseConfig = {
+            apiKey: "ВАШ_API_KEY",
+            authDomain: "ВАШ_ПРОЕКТ.firebaseapp.com",
+            projectId: "ВАШ_ПРОЕКТ_ID",
+            storageBucket: "ВАШ_ПРОЕКТ.appspot.com",
+            messagingSenderId: "ВАШ_SENDER_ID",
+            appId: "ВАШ_APP_ID"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+
+        const githubProvider = new GithubAuthProvider();
+        const googleProvider = new GoogleAuthProvider();
+
+        const authButtons = document.getElementById('authButtons');
+        const userInfo = document.getElementById('userInfo');
+        const userName = document.getElementById('userName');
+        const errorMessage = document.getElementById('errorMessage');
+        const githubBtn = document.getElementById('githubBtn');
+        const googleBtn = document.getElementById('googleBtn');
+        const signOutBtn = document.getElementById('signOutBtn');
+
+        githubBtn.addEventListener('click', () => {
+            signInWithPopup(auth, githubProvider)
+                .catch((error) => {
+                    console.error("Ошибка входа через GitHub:", error);
+                    errorMessage.textContent = "Не удалось войти через GitHub. Попробуйте ещё раз.";
+                });
+        });
+
+        googleBtn.addEventListener('click', () => {
+            signInWithPopup(auth, googleProvider)
+                .catch((error) => {
+                    console.error("Ошибка входа через Google:", error);
+                    errorMessage.textContent = "Не удалось войти через Google. Попробуйте ещё раз.";
+                });
+        });
+
+        signOutBtn.addEventListener('click', () => {
+            signOut(auth).catch((error) => {
+                console.error("Ошибка выхода:", error);
+            });
+        });
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                userName.textContent = user.displayName || user.email;
+                authButtons.style.display = 'none';
+                userInfo.style.display = 'block';
+                errorMessage.textContent = '';
+            } else {
+                authButtons.style.display = 'block';
+                userInfo.style.display = 'none';
+                userName.textContent = '';
+            }
+        });
+    </script>
+</body>
+</html>
