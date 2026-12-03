@@ -64,13 +64,11 @@
     <script>
         
         const SUPABASE_URL = 'https://zsalhkgichvpbvn.supabase.co'; 
-    
-        const SUPABASE_ANON_KEY = 'sb_publishable_s1tBLD_PJ1YKcBv3_Hpvgw_4AeTlO0C';
+        
+        const SUPABASE_ANON_KEY = 'sb_publishable_s1tBLD_PJ1YKcBv3_Hpvgw_4AeTlO0C'; 
 
-        // ========================================================================
-
-        // Инициализация клиента Supabase (вот здесь создается переменная supabase)
-        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        // Инициализация клиента Supabase (изменили имя на supabaseClient)
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
         // DOM-элементы
         const authSection = document.getElementById('authSection');
@@ -81,13 +79,13 @@
 
         // --- Вход через GitHub ---
         document.getElementById('githubBtn').addEventListener('click', async () => {
-            const { error } = await supabase.auth.signInWithOAuth({ provider: 'github' });
+            const { error } = await supabaseClient.auth.signInWithOAuth({ provider: 'github' });
             if (error) errorMessage.textContent = error.message;
         });
 
         // --- Вход через Google ---
         document.getElementById('googleBtn').addEventListener('click', async () => {
-            const { error } = await supabase.auth.signInWithOAuth({ provider: 'google' });
+            const { error } = await supabaseClient.auth.signInWithOAuth({ provider: 'google' });
             if (error) errorMessage.textContent = error.message;
         });
 
@@ -96,10 +94,10 @@
             const email = document.getElementById('emailInput').value;
             const password = document.getElementById('passwordInput').value;
 
-            let { error } = await supabase.auth.signInWithPassword({ email, password });
+            let { error } = await supabaseClient.auth.signInWithPassword({ email, password });
 
             if (error && error.message.includes('Invalid login credentials')) {
-                const { error: signUpError } = await supabase.auth.signUp({ email, password });
+                const { error: signUpError } = await supabaseClient.auth.signUp({ email, password });
                 if (signUpError) {
                     errorMessage.textContent = signUpError.message;
                 } else {
@@ -112,11 +110,11 @@
 
         // --- Выход из аккаунта ---
         document.getElementById('signOutBtn').addEventListener('click', async () => {
-            await supabase.auth.signOut();
+            await supabaseClient.auth.signOut();
         });
 
         // --- Отслеживание состояния аутентификации ---
-        supabase.auth.onAuthStateChange((event, session) => {
+        supabaseClient.auth.onAuthStateChange((event, session) => {
             const user = session?.user;
             if (user) {
                 userEmail.textContent = user.email;
@@ -134,7 +132,7 @@
 
         // --- Функция для загрузки данных ---
         async function loadItems() {
-            const { data: items, error } = await supabase.from('items').select('*');
+            const { data: items, error } = await supabaseClient.from('items').select('*');
 
             if (error) {
                 console.error('Ошибка загрузки:', error);
@@ -160,7 +158,7 @@
                 return;
             }
 
-            const { error } = await supabase.from('items').insert([{ title: title, description: description }]);
+            const { error } = await supabaseClient.from('items').insert([{ title: title, description: description }]);
 
             if (error) {
                 console.error('Ошибка добавления:', error);
