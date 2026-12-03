@@ -63,16 +63,16 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
         
-        // 1. Ссылка на проект
         const SUPABASE_URL = 'https://zsalhkgichvpbvn.supabase.co'; 
-        
-        // 2. Публичный ключ
+    
         const SUPABASE_ANON_KEY = 'sb_publishable_s1tBLD_PJ1YKcBv3_Hpvgw_4AeTlO0C';
 
-        // Инициализация клиента Supabase
+        // ========================================================================
+
+        // Инициализация клиента Supabase (вот здесь создается переменная supabase)
         const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-        // DOM-элементы (кнопки, поля ввода, блоки на странице)
+        // DOM-элементы
         const authSection = document.getElementById('authSection');
         const userSection = document.getElementById('userSection');
         const userEmail = document.getElementById('userEmail');
@@ -96,16 +96,14 @@
             const email = document.getElementById('emailInput').value;
             const password = document.getElementById('passwordInput').value;
 
-            // Сначала пробуем войти
             let { error } = await supabase.auth.signInWithPassword({ email, password });
 
-            // Если пользователь не найден (ошибка неверных данных), пробуем его зарегистрировать
             if (error && error.message.includes('Invalid login credentials')) {
                 const { error: signUpError } = await supabase.auth.signUp({ email, password });
                 if (signUpError) {
                     errorMessage.textContent = signUpError.message;
                 } else {
-                    alert('Регистрация успешна! Если включено подтверждение почты, проверьте email. Иначе просто нажмите "Войти" еще раз.');
+                    alert('Регистрация успешна! Проверьте почту (если включено подтверждение) или просто войдите.');
                 }
             } else if (error) {
                 errorMessage.textContent = error.message;
@@ -117,35 +115,30 @@
             await supabase.auth.signOut();
         });
 
-        // --- Отслеживание состояния аутентификации (вход/выход) ---
+        // --- Отслеживание состояния аутентификации ---
         supabase.auth.onAuthStateChange((event, session) => {
             const user = session?.user;
             if (user) {
-                // Пользователь вошел
                 userEmail.textContent = user.email;
                 authSection.classList.add('hidden');
                 userSection.classList.remove('hidden');
                 errorMessage.textContent = '';
-                loadItems(); // Загружаем данные из БД
+                loadItems();
             } else {
-                // Пользователь вышел
                 authSection.classList.remove('hidden');
                 userSection.classList.add('hidden');
                 userEmail.textContent = '';
-                itemsList.innerHTML = ''; // Очищаем список
+                itemsList.innerHTML = '';
             }
         });
 
-        // --- Функция для загрузки данных из таблицы ---
+        // --- Функция для загрузки данных ---
         async function loadItems() {
-            // Убедитесь, что ваша таблица в Supabase называется 'items' (или измените это название)
-            const { data: items, error } = await supabase
-                .from('items') 
-                .select('*');
+            const { data: items, error } = await supabase.from('items').select('*');
 
             if (error) {
                 console.error('Ошибка загрузки:', error);
-                errorMessage.textContent = "Ошибка загрузки данных: " + error.message;
+                errorMessage.textContent = "Ошибка загрузки: " + error.message;
                 return;
             }
 
@@ -157,26 +150,22 @@
             });
         }
 
-        // --- Обработчик добавления новой записи ---
+        // --- Обработчик добавления записи ---
         document.getElementById('addItemBtn').addEventListener('click', async () => {
             const title = document.getElementById('itemTitle').value;
             const description = document.getElementById('itemDescription').value;
 
             if (!title) {
-                alert('Введите хотя бы название');
+                alert('Введите название');
                 return;
             }
 
-            // Добавляем запись в таблицу 'items'
-            const { error } = await supabase
-                .from('items') 
-                .insert([{ title: title, description: description }]);
+            const { error } = await supabase.from('items').insert([{ title: title, description: description }]);
 
             if (error) {
                 console.error('Ошибка добавления:', error);
                 errorMessage.textContent = "Ошибка добавления: " + error.message;
             } else {
-                // Очищаем поля и перезагружаем список
                 document.getElementById('itemTitle').value = '';
                 document.getElementById('itemDescription').value = '';
                 loadItems();
