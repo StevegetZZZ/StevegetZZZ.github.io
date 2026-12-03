@@ -3,105 +3,183 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Вход через Firebase</title>
+    <title>Supabase Auth & Data</title>
     <style>
-        body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background-color: #f0f0f0; }
-        .container { text-align: center; padding: 2rem; background: white; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); min-width: 300px; }
+        body { font-family: sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background-color: #f0f0f0; }
+        .container { text-align: center; padding: 2rem; background: white; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
         button { padding: 10px 20px; font-size: 1rem; cursor: pointer; margin: 5px; border: none; border-radius: 4px; color: white; }
         #githubBtn { background-color: #333; }
         #googleBtn { background-color: #db4437; }
+        #emailBtn { background-color: #007bff; }
         #signOutBtn { background-color: #777; }
-        #userInfo { margin-top: 20px; font-size: 1.1rem; }
+        .hidden { display: none; }
+        #authSection, #userSection { margin-bottom: 20px; }
+        #userEmail { font-weight: bold; }
+        #addForm { display: flex; gap: 10px; margin: 20px 0; }
+        #addForm input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        #addForm button { margin: 0; }
+        #itemsList { list-style: none; padding: 0; text-align: left; }
+        #itemsList li { background: #f9f9f9; padding: 10px; margin-bottom: 5px; border-radius: 4px; border: 1px solid #eee; }
         #errorMessage { color: red; margin-top: 15px; }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>Авторизация</h1>
+        <h1>Supabase Интеграция</h1>
 
-        <div id="authButtons">
-            <button id="githubBtn">Войти через GitHub</button>
-            <button id="googleBtn">Войти через Google</button>
+        <!-- Секция авторизации -->
+        <div id="authSection">
+            <p>Войдите, чтобы продолжить:</p>
+            <button id="githubBtn">GitHub</button>
+            <button id="googleBtn">Google</button>
+            <div style="margin-top: 10px; border-top: 1px solid #eee; padding-top: 10px;">
+                <input type="email" id="emailInput" placeholder="Email" style="padding: 10px; width: 60%;">
+                <input type="password" id="passwordInput" placeholder="Пароль" style="padding: 10px; width: 60%;">
+                <br><br>
+                <button id="emailBtn">Войти / Зарегистрироваться</button>
+            </div>
         </div>
 
-        <div id="userInfo" style="display: none;">
-            <p>Вы вошли как: <strong id="userName"></strong></p>
+        <!-- Секция для авторизованного пользователя -->
+        <div id="userSection" class="hidden">
+            <p>Вы вошли как: <span id="userEmail"></span></p>
             <button id="signOutBtn">Выйти</button>
+
+            <!-- Форма добавления данных -->
+            <div id="addForm">
+                <input type="text" id="itemTitle" placeholder="Название">
+                <input type="text" id="itemDescription" placeholder="Описание">
+                <button id="addItemBtn">Добавить</button>
+            </div>
+
+            <!-- Список данных -->
+            <ul id="itemsList"></ul>
         </div>
 
         <p id="errorMessage"></p>
     </div>
 
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import {
-            getAuth,
-            signInWithPopup,
-            GithubAuthProvider,
-            GoogleAuthProvider,
-            onAuthStateChanged,
-            signOut
-        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    <!-- Подключение Supabase JS SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script>
+        
+        // 1. Ссылка на проект
+        const SUPABASE_URL = 'https://zsalhkgichvpbvn.supabase.co'; 
+        
+        // 2. Публичный ключ
+        const SUPABASE_ANON_KEY = 'sb_publishable_s1tBLD_PJ1YKcBv3_Hpvgw_4AeTlO0C';
 
+        // Инициализация клиента Supabase
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-        // ТУТ ЗАМЕНА
-
-        const firebaseConfig = {
-  apiKey: "AIzaSyB2I3yXsx9BABcUlnrKaFaxrLHp8KQTU-c",
-  authDomain: "first-lesson-47f97.firebaseapp.com",
-  projectId: "first-lesson-47f97",
-  storageBucket: "first-lesson-47f97.firebasestorage.app",
-  messagingSenderId: "141914357085",
-  appId: "1:141914357085:web:128b32cada5cb66bf87cb4",
-  measurementId: "G-Y4ZHL727TE"
-};
-
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-
-        const githubProvider = new GithubAuthProvider();
-        const googleProvider = new GoogleAuthProvider();
-
-        const authButtons = document.getElementById('authButtons');
-        const userInfo = document.getElementById('userInfo');
-        const userName = document.getElementById('userName');
+        // DOM-элементы (кнопки, поля ввода, блоки на странице)
+        const authSection = document.getElementById('authSection');
+        const userSection = document.getElementById('userSection');
+        const userEmail = document.getElementById('userEmail');
         const errorMessage = document.getElementById('errorMessage');
-        const githubBtn = document.getElementById('githubBtn');
-        const googleBtn = document.getElementById('googleBtn');
-        const signOutBtn = document.getElementById('signOutBtn');
+        const itemsList = document.getElementById('itemsList');
 
-        githubBtn.addEventListener('click', () => {
-            signInWithPopup(auth, githubProvider)
-                .catch((error) => {
-                    console.error("Ошибка входа через GitHub:", error);
-                    errorMessage.textContent = "Не удалось войти через GitHub. Попробуйте ещё раз.";
-                });
+        // --- Вход через GitHub ---
+        document.getElementById('githubBtn').addEventListener('click', async () => {
+            const { error } = await supabase.auth.signInWithOAuth({ provider: 'github' });
+            if (error) errorMessage.textContent = error.message;
         });
 
-        googleBtn.addEventListener('click', () => {
-            signInWithPopup(auth, googleProvider)
-                .catch((error) => {
-                    console.error("Ошибка входа через Google:", error);
-                    errorMessage.textContent = "Не удалось войти через Google. Попробуйте ещё раз.";
-                });
+        // --- Вход через Google ---
+        document.getElementById('googleBtn').addEventListener('click', async () => {
+            const { error } = await supabase.auth.signInWithOAuth({ provider: 'google' });
+            if (error) errorMessage.textContent = error.message;
         });
 
-        signOutBtn.addEventListener('click', () => {
-            signOut(auth).catch((error) => {
-                console.error("Ошибка выхода:", error);
-            });
+        // --- Вход/Регистрация по Email и паролю ---
+        document.getElementById('emailBtn').addEventListener('click', async () => {
+            const email = document.getElementById('emailInput').value;
+            const password = document.getElementById('passwordInput').value;
+
+            // Сначала пробуем войти
+            let { error } = await supabase.auth.signInWithPassword({ email, password });
+
+            // Если пользователь не найден (ошибка неверных данных), пробуем его зарегистрировать
+            if (error && error.message.includes('Invalid login credentials')) {
+                const { error: signUpError } = await supabase.auth.signUp({ email, password });
+                if (signUpError) {
+                    errorMessage.textContent = signUpError.message;
+                } else {
+                    alert('Регистрация успешна! Если включено подтверждение почты, проверьте email. Иначе просто нажмите "Войти" еще раз.');
+                }
+            } else if (error) {
+                errorMessage.textContent = error.message;
+            }
         });
 
-        onAuthStateChanged(auth, (user) => {
+        // --- Выход из аккаунта ---
+        document.getElementById('signOutBtn').addEventListener('click', async () => {
+            await supabase.auth.signOut();
+        });
+
+        // --- Отслеживание состояния аутентификации (вход/выход) ---
+        supabase.auth.onAuthStateChange((event, session) => {
+            const user = session?.user;
             if (user) {
-                userName.textContent = user.displayName || user.email;
-                authButtons.style.display = 'none';
-                userInfo.style.display = 'block';
+                // Пользователь вошел
+                userEmail.textContent = user.email;
+                authSection.classList.add('hidden');
+                userSection.classList.remove('hidden');
                 errorMessage.textContent = '';
+                loadItems(); // Загружаем данные из БД
             } else {
-                authButtons.style.display = 'block';
-                userInfo.style.display = 'none';
-                userName.textContent = '';
+                // Пользователь вышел
+                authSection.classList.remove('hidden');
+                userSection.classList.add('hidden');
+                userEmail.textContent = '';
+                itemsList.innerHTML = ''; // Очищаем список
+            }
+        });
+
+        // --- Функция для загрузки данных из таблицы ---
+        async function loadItems() {
+            // Убедитесь, что ваша таблица в Supabase называется 'items' (или измените это название)
+            const { data: items, error } = await supabase
+                .from('items') 
+                .select('*');
+
+            if (error) {
+                console.error('Ошибка загрузки:', error);
+                errorMessage.textContent = "Ошибка загрузки данных: " + error.message;
+                return;
+            }
+
+            itemsList.innerHTML = '';
+            items.forEach(item => {
+                const li = document.createElement('li');
+                li.textContent = `${item.title}: ${item.description}`;
+                itemsList.appendChild(li);
+            });
+        }
+
+        // --- Обработчик добавления новой записи ---
+        document.getElementById('addItemBtn').addEventListener('click', async () => {
+            const title = document.getElementById('itemTitle').value;
+            const description = document.getElementById('itemDescription').value;
+
+            if (!title) {
+                alert('Введите хотя бы название');
+                return;
+            }
+
+            // Добавляем запись в таблицу 'items'
+            const { error } = await supabase
+                .from('items') 
+                .insert([{ title: title, description: description }]);
+
+            if (error) {
+                console.error('Ошибка добавления:', error);
+                errorMessage.textContent = "Ошибка добавления: " + error.message;
+            } else {
+                // Очищаем поля и перезагружаем список
+                document.getElementById('itemTitle').value = '';
+                document.getElementById('itemDescription').value = '';
+                loadItems();
             }
         });
     </script>
